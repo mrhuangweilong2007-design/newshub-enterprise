@@ -1,0 +1,58 @@
+/* style.css — custom styles layered on top of Tailwind (CDN) */
+
+:root { color-scheme: light dark; }
+* { -webkit-tap-highlight-color: transparent; }
+html { scroll-behavior: smooth; }
+body { font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+
+/* Focus visibility for keyboard users (a11y) */
+:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+/* Line clamping */
+.line-clamp-2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* Skeleton shimmer */
+.skeleton {
+  background: linear-gradient(90deg, #e5e7eb 25%, #f3f4f6 50%, #e5e7eb 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s infinite;
+}
+.dark .skeleton {
+  background: linear-gradient(90deg, #374151 25%, #4b5563 50%, #374151 75%);
+  background-size: 200% 100%;
+}
+@keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+
+/* Lazy image fade-in */
+.lazy-img { opacity: 0; transition: opacity .4s ease; }
+.lazy-img.img-loaded, .lazy-img[src]:not([data-src]) { opacity: 1; }
+
+/* Card hover lift */
+.article-card { transition: transform .25s ease, box-shadow .25s ease; }
+.article-card:hover { transform: translateY(-4px); }
+
+/* Modal animation */
+#modal-panel { opacity: 0; transform: translateY(20px) scale(.98); transition: opacity .2s ease, transform .2s ease; }
+#modal-panel.modal-in { opacity: 1; transform: translateY(0) scale(1); }
+
+/* Toasts */
+.toast { opacity: 0; transform: translateY(12px); transition: opacity .25s ease, transform .25s ease; }
+.toast.toast-in { opacity: 1; transform: translateY(0); }
+
+/* Hide scrollbar on category bar but keep scroll */
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+/* Respect reduced-motion preference */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .001ms !important; transition-duration: .001ms !important; scroll-behavior: auto !important; }
+}
+
+/* Print: just the article content */
+@media print {
+  header, #category-bar, #filter-bar, #saved-drawer, #toast-container, #back-to-top { display: none !important; }
+}

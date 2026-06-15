@@ -1,0 +1,11 @@
+# netlify.toml — deploy config for NewsHub (static site + serverless proxy)
+
+[build]
+  publish = "."
+  functions = "netlify/functions"
+
+# Pretty URL for the proxy: /api/news -> the serverless function
+[[redirects]]
+  from = "/api/news"
+  to = "/.netlify/functions/news"
+  status = 200

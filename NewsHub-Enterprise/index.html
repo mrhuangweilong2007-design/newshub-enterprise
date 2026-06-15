@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="description" content="NewsHub — enterprise news aggregator with multi-source API, advanced filtering, caching and offline support." />
+  <meta name="theme-color" content="#2563eb" />
+  <title>NewsHub | Enterprise News Aggregator</title>
+
+  <!-- PWA: installable, offline-capable -->
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" type="image/png" href="assets/icons/favicon-64.png" />
+  <link rel="apple-touch-icon" href="assets/icons/icon-192.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+
+  <!-- Tailwind (CDN) with dark mode via class strategy -->
+  <script>window.tailwind = window.tailwind || {};</script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>tailwind.config = { darkMode: 'class' };</script>
+
+  <!-- Font Awesome 6 -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <!-- Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+
+<body class="bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-gray-100 transition-colors duration-300 min-h-screen">
+
+  <!-- Skip link (a11y) -->
+  <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50
+     focus:bg-blue-600 focus:text-white focus:px-4 focus:py-2 focus:rounded-lg">Skip to content</a>
+
+  <!-- Offline banner -->
+  <div id="offline-banner" class="hidden bg-amber-500 text-white text-sm text-center py-2 px-4">
+    <i class="fa-solid fa-wifi mr-2"></i>You are offline — showing cached content.
+  </div>
+
+  <!-- Demo-mode banner -->
+  <div id="demo-banner" class="hidden bg-blue-600 text-white text-sm text-center py-2 px-4">
+    <i class="fa-solid fa-circle-info mr-2"></i>
+    Running on bundled demo data. Add a free GNews key in <code class="font-mono">js/config.js</code> for live news.
+  </div>
+
+  <!-- ── Header ──────────────────────────────────────────────────────────── -->
+  <header class="sticky top-0 z-30 bg-white/80 dark:bg-gray-900/80 backdrop-blur border-b
+      border-gray-200 dark:border-gray-800">
+    <div class="max-w-7xl mx-auto px-4 h-16 flex items-center gap-4">
+      <div class="flex items-center gap-2 font-bold text-xl">
+        <span class="w-9 h-9 grid place-items-center rounded-lg bg-blue-600 text-white">
+          <i class="fa-solid fa-newspaper"></i></span>
+        <span>News<span class="text-blue-600">Hub</span></span>
+      </div>
+
+      <!-- Search -->
+      <div class="relative flex-1 max-w-xl ml-auto">
+        <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"></i>
+        <input id="search-input" type="search" placeholder="Search news…  ( press / )"
+          aria-label="Search news"
+          class="w-full pl-10 pr-9 py-2.5 rounded-full bg-gray-100 dark:bg-gray-800 border
+            border-transparent focus:border-blue-500 focus:bg-white dark:focus:bg-gray-800 outline-none" />
+        <button id="search-clear" aria-label="Clear search"
+          class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
+          <i class="fa-solid fa-xmark"></i></button>
+      </div>
+
+      <button id="saved-toggle" aria-label="Saved articles"
+        class="relative p-2.5 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800">
+        <i class="fa-regular fa-bookmark text-lg"></i>
+        <span id="saved-count" class="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1
+          grid place-items-center text-[10px] font-bold rounded-full bg-blue-600 text-white">0</span>
+      </button>
+
+      <button id="theme-toggle" aria-label="Toggle theme"
+        class="p-2.5 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800">
+        <i class="fa-solid fa-circle-half-stroke text-lg"></i>
+      </button>
+    </div>
+
+    <!-- Category bar -->
+    <div class="max-w-7xl mx-auto px-4 pb-3">
+      <div id="category-bar" class="flex gap-2 overflow-x-auto no-scrollbar"></div>
+    </div>
+  </header>
+
+  <!-- ── Hero ────────────────────────────────────────────────────────────── -->
+  <section class="max-w-7xl mx-auto px-4 pt-8 pb-2">
+    <h1 class="text-3xl sm:text-4xl font-bold tracking-tight">Today's Headlines</h1>
+    <p class="text-gray-500 dark:text-gray-400 mt-1">Curated from the wire, filtered the way you like.</p>
+    <div id="trending-tags" class="flex flex-wrap gap-2 mt-4"></div>
+  </section>
+
+  <!-- ── Filter / controls bar ───────────────────────────────────────────── -->
+  <div id="filter-bar" class="max-w-7xl mx-auto px-4 py-4 flex flex-wrap items-center gap-3">
+    <label class="text-sm text-gray-500">Sort</label>
+    <select id="sort-select" aria-label="Sort articles"
+      class="text-sm rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2">
+      <option value="newest">Newest</option>
+      <option value="oldest">Oldest</option>
+      <option value="views">Most viewed</option>
+    </select>
+
+    <div class="ml-auto flex items-center gap-2">
+      <!-- pagination mode toggle -->
+      <button id="pager-toggle"
+        class="flex items-center gap-2 text-sm px-3 py-2 rounded-lg border border-gray-200
+          dark:border-gray-700 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700">
+        <i class="fa-solid fa-infinity"></i><span id="pager-label">Infinite scroll</span>
+      </button>
+      <!-- view mode -->
+      <div class="flex items-center rounded-lg border border-gray-200 dark:border-gray-700
+        bg-white dark:bg-gray-800 overflow-hidden">
+        <button id="view-grid" aria-label="Grid view" class="px-3 py-2 text-blue-600"><i class="fa-solid fa-grip"></i></button>
+        <button id="view-list" aria-label="List view" class="px-3 py-2"><i class="fa-solid fa-list"></i></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Main content ────────────────────────────────────────────────────── -->
+  <main id="main" class="max-w-7xl mx-auto px-4 pb-16">
+    <div id="article-grid" class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3" aria-live="polite"></div>
+
+    <!-- Infinite scroll sentinel + load more -->
+    <div id="scroll-sentinel" class="h-4"></div>
+    <div id="load-more-wrap" class="hidden text-center mt-8">
+      <button id="load-more" class="px-6 py-3 rounded-lg bg-blue-600 text-white font-medium hover:bg-blue-700">
+        <i class="fa-solid fa-plus mr-2"></i>Load more</button>
+    </div>
+
+    <!-- Pagination controls -->
+    <div id="pagination-controls" class="hidden flex items-center justify-center gap-4 mt-8">
+      <button id="prev-page" class="px-4 py-2 rounded-lg border border-gray-200 dark:border-gray-700
+        disabled:opacity-40"><i class="fa-solid fa-chevron-left mr-1"></i>Prev</button>
+      <span id="page-indicator" class="text-sm font-medium">Page 1</span>
+      <button id="next-page" class="px-4 py-2 rounded-lg border border-gray-200 dark:border-gray-700
+        disabled:opacity-40">Next<i class="fa-solid fa-chevron-right ml-1"></i></button>
+    </div>
+  </main>
+
+  <!-- ── Saved drawer ────────────────────────────────────────────────────── -->
+  <div id="drawer-overlay" class="hidden fixed inset-0 bg-black/40 z-40"></div>
+  <aside id="saved-drawer" role="dialog" aria-label="Saved articles"
+    class="fixed top-0 right-0 h-full w-full max-w-sm bg-white dark:bg-gray-800 shadow-2xl z-50
+      translate-x-full transition-transform duration-300 flex flex-col">
+    <div class="p-4 border-b border-gray-200 dark:border-gray-700 flex items-center justify-between">
+      <h2 class="font-bold text-lg"><i class="fa-solid fa-bookmark text-blue-600 mr-2"></i>Read Later</h2>
+      <button id="drawer-close" aria-label="Close" class="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-700">
+        <i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div class="p-3 flex gap-2 border-b border-gray-200 dark:border-gray-700">
+      <button id="export-json" class="flex-1 text-sm py-2 rounded-lg bg-gray-100 dark:bg-gray-700 hover:bg-gray-200">
+        <i class="fa-solid fa-file-code mr-1"></i>JSON</button>
+      <button id="export-csv" class="flex-1 text-sm py-2 rounded-lg bg-gray-100 dark:bg-gray-700 hover:bg-gray-200">
+        <i class="fa-solid fa-file-csv mr-1"></i>CSV</button>
+    </div>
+    <div id="saved-list" class="flex-1 overflow-y-auto p-2 space-y-1"></div>
+  </aside>
+
+  <!-- ── Article modal ───────────────────────────────────────────────────── -->
+  <div id="modal" class="hidden fixed inset-0 z-50 items-start sm:items-center justify-center p-0 sm:p-6
+      bg-black/60 overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div id="modal-panel" class="bg-white dark:bg-gray-800 w-full max-w-2xl rounded-none sm:rounded-2xl
+      shadow-2xl my-0 sm:my-8 overflow-hidden">
+      <div id="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- ── Toasts & back-to-top ────────────────────────────────────────────── -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-[60] flex flex-col gap-2"></div>
+  <button id="back-to-top" aria-label="Back to top"
+    class="hidden fixed bottom-4 left-4 z-40 w-11 h-11 rounded-full bg-blue-600 text-white shadow-lg
+      hover:bg-blue-700"><i class="fa-solid fa-arrow-up"></i></button>
+
+  <!-- ES module entry point (loads the rest of the graph) -->
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
